@@ -297,7 +297,7 @@ public sealed class LeitorCameraHikvision : IDisposable
     {
         using var requisicao = new HttpRequestMessage(HttpMethod.Get, _base + "/ISAPI/System/deviceInfo");
         var (status, texto) = await EnviarAsync(requisicao, ct);
-        if (status == HttpStatusCode.Unauthorized) throw new FalhaCamera("Usuário ou senha recusados pela câmera (401).");
+        if (status == HttpStatusCode.Unauthorized) throw new FalhaCamera(RespostasHikvision.MotivoAcesso(texto));
         if (!IsSucesso(status)) return string.Empty;
         return ContagemHikvision.LerModelo(texto);
     }
@@ -359,7 +359,7 @@ public sealed class LeitorCameraHikvision : IDisposable
                 case HttpStatusCode.Unauthorized:
                     throw new FalhaCamera("Usuário ou senha recusados pela câmera (401).");
                 case HttpStatusCode.Forbidden:
-                    throw new FalhaCamera("A câmera não tem a contagem de pessoas ligada ou o usuário não tem permissão para ela (403).");
+                    throw new FalhaCamera("A contagem de pessoas não respondeu. " + RespostasHikvision.Recusa(new RespostaCamera((int)status, texto)));
                 case HttpStatusCode.NotFound:
                     throw new FalhaCamera("A câmera não tem a contagem de pessoas ligada (404).");
             }

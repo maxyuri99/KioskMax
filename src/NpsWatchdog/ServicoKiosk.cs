@@ -18,9 +18,11 @@ public sealed class ServicoKiosk : BackgroundService
         var cameras = new ColetorCameras(gestao);
         var precos = new GeradorPrecosLeitora(gestao);
         var rostos = new ExecutorRostos(gestao);
+        var pedidosCamera = new ExecutorPedidosCamera(gestao);
         Task? coleta = null;
         Task? geracao = null;
         Task? cadastroRostos = null;
+        Task? configuracaoCameras = null;
 
         try
         {
@@ -28,6 +30,7 @@ public sealed class ServicoKiosk : BackgroundService
             coleta = Task.Run(() => cameras.ExecutarAsync(ct), ct);
             geracao = Task.Run(() => precos.ExecutarAsync(ct), ct);
             cadastroRostos = Task.Run(() => rostos.ExecutarAsync(ct), ct);
+            configuracaoCameras = Task.Run(() => pedidosCamera.ExecutarAsync(ct), ct);
             while (!ct.IsCancellationRequested)
             {
                 await ExecutarAsync("acesso remoto", remoto.ExecutarAsync, ct);
@@ -39,7 +42,7 @@ public sealed class ServicoKiosk : BackgroundService
         {
         }
 
-        foreach (var tarefa in new[] { coleta, geracao, cadastroRostos })
+        foreach (var tarefa in new[] { coleta, geracao, cadastroRostos, configuracaoCameras })
         {
             if (tarefa == null) continue;
             try

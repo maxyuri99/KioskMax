@@ -65,6 +65,12 @@ public sealed class ClienteGestaoServico : IDisposable
     public Task<RespostaServico> InformarRostoAsync(int cdRosto, object corpo, CancellationToken ct) =>
         EnviarAsync(HttpMethod.Post, $"/kiosk/dispositivo/rostos/{cdRosto}/resultado", corpo, ct);
 
+    public Task<RespostaServico> ConsultarPedidosCameraAsync(CancellationToken ct) =>
+        EnviarAsync(HttpMethod.Get, "/kiosk/dispositivo/cameras/pedidos", null, ct);
+
+    public Task<RespostaServico> InformarPedidoCameraAsync(int cdPedido, object corpo, CancellationToken ct) =>
+        EnviarAsync(HttpMethod.Post, $"/kiosk/dispositivo/cameras/pedidos/{cdPedido}/resultado", corpo, ct);
+
     public async Task<byte[]> BaixarFotoRostoAsync(int cdRosto, CancellationToken ct)
     {
         var cfg = ConfigManager.LoadConfig();
