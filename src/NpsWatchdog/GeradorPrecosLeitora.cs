@@ -7,6 +7,14 @@ namespace NpsWatchdog;
 
 public sealed record LojaPrecos(int CodEmp, string DeArquivo, bool FlForcar);
 
+public sealed class PastaAusenteException : IOException
+{
+    public PastaAusenteException(string pasta)
+        : base($"A pasta {pasta} não existe neste computador, então o arquivo não foi gravado. Confira se o TCServer da leitora de preço está instalado nessa pasta ou corrija o caminho em Preços das leitoras.")
+    {
+    }
+}
+
 public sealed class GeradorPrecosLeitora
 {
     private const int IntervaloPadrao = 600;
@@ -135,7 +143,8 @@ public sealed class GeradorPrecosLeitora
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             _ultimaGeracao[loja.CodEmp] = DateTime.UtcNow;
-            corpo = new { dsErro = $"Não foi possível gravar {loja.DeArquivo}: {ex.Message}" };
+            var erro = ex is PastaAusenteException ? ex.Message : $"Não foi possível gravar {loja.DeArquivo}: {ex.Message}";
+            corpo = new { dsErro = erro };
             Log.Warning(ex, "Falha ao gravar o PrecosLoja da empresa {CodEmp} em {Arquivo}", loja.CodEmp, loja.DeArquivo);
         }
 
@@ -148,7 +157,7 @@ public sealed class GeradorPrecosLeitora
     {
         var pasta = Path.GetDirectoryName(arquivo);
         if (string.IsNullOrEmpty(pasta)) throw new ArgumentException("Caminho do arquivo sem pasta");
-        Directory.CreateDirectory(pasta);
+        if (!Directory.Exists(pasta)) throw new PastaAusenteException(pasta);
         var temporario = arquivo + ".tmp";
         File.WriteAllBytes(temporario, Ansi.GetBytes(conteudo));
         File.Move(temporario, arquivo, true);
