@@ -173,13 +173,16 @@ public sealed class AtualizacaoKiosk
         var atual = VersaoAtual;
         if (atual != estado.Para)
         {
-            if (DateTimeOffset.Now - estado.IniciadaEm < PrazoInstalacao) return;
-            Log.Warning("A instalação do KioskMax {Para} não terminou; continua a {Atual}", estado.Para, atual);
+            var falha = FalhaDoInstalador(estado);
+            if (falha is null && DateTimeOffset.Now - estado.IniciadaEm < PrazoInstalacao) return;
+            Log.Warning("A instalação do KioskMax {Para} não terminou; continua a {Atual}. {Falha}", estado.Para, atual, falha ?? "Prazo vencido.");
             ApagarEstado();
             if (!estado.Revertendo)
             {
                 Recusar(estado.Para);
-                await InformarAsync("ERRO", estado.De, estado.Para, "A instalação não terminou; o kiosk continua na versão anterior.", ct);
+                var mensagem = "A instalação não terminou; o kiosk continua na versão anterior.";
+                if (!string.IsNullOrEmpty(falha)) mensagem += " " + falha;
+                await InformarAsync("ERRO", estado.De, estado.Para, mensagem, ct);
             }
             AbrirAgente();
             return;
@@ -234,6 +237,52 @@ public sealed class AtualizacaoKiosk
             if (!agente) AbrirAgente();
         }
         return (false, problema);
+    }
+
+    // O instalador que falha desfaz a cópia e religa o serviço; sem isto o serviço
+    // esperaria o prazo de 20 min com a tela do caixa fechada (EmAndamento segura o
+    // supervisor). O log do Inno termina em "Log closed." quando o instalador saiu.
+    // Devolve null enquanto o instalador não terminou; senão, o motivo (pode ser vazio).
+    private static string? FalhaDoInstalador(Estado estado)
+    {
+        try
+        {
+            var log = Path.Combine(Baixador.PastaProtegida, $"instalacao-{estado.Para}.log");
+            if (!File.Exists(log) || File.GetLastWriteTime(log) < estado.IniciadaEm.LocalDateTime) return null;
+            string[] linhas;
+            using (var leitor = new StreamReader(new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+                linhas = leitor.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+            if (!linhas.Any(l => l.Contains("Log closed.", StringComparison.Ordinal))) return null;
+            return MotivoDoLog(linhas);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Falha ao ler o log da instalação do KioskMax {Para}", estado.Para);
+            return null;
+        }
+    }
+
+    public static string MotivoDoLog(IReadOnlyList<string> linhas)
+    {
+        var inicio = -1;
+        for (var i = linhas.Count - 1; i >= 0; i--)
+        {
+            if (linhas[i].Contains("Defaulting to Abort", StringComparison.Ordinal) || linhas[i].Contains("Defaulting to Cancel", StringComparison.Ordinal))
+            {
+                inicio = i;
+                break;
+            }
+        }
+        if (inicio < 0) return string.Empty;
+        var partes = new List<string>();
+        for (var i = inicio + 1; i < linhas.Count && partes.Count < 5; i++)
+        {
+            var texto = linhas[i].Trim();
+            if (texto.Length == 0) continue;
+            if (char.IsDigit(texto[0])) break;
+            partes.Add(texto);
+        }
+        return string.Join(" ", partes);
     }
 
     private static bool TefEscutando() =>

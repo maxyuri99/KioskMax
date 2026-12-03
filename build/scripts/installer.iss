@@ -93,9 +93,31 @@ begin
     Log(Programa + ' ' + Parametros + ' -> ' + IntToStr(Codigo));
 end;
 
+var
+  ServicoParado: Boolean;
+  InstalacaoConcluida: Boolean;
+
 procedure PararServico();
 begin
+  ServicoParado := True;
   ExecutarOculto('net.exe', 'stop NpsWatchdog');
+end;
+
+// Fecha os programas do KioskMax logo antes de copiar os arquivos. O serviço já
+// fechou antes de chamar o instalador, mas algo pode reabrir no meio tempo (atalho,
+// operador) e um .exe aberto faz a cópia falhar com "Acesso negado" (código 5).
+// Sem /T no NpsWatchdog: ele é o pai deste instalador.
+procedure EncerrarProgramas();
+var
+  Tentativa: Integer;
+begin
+  for Tentativa := 1 to 3 do
+  begin
+    ExecutarOculto('taskkill.exe', '/F /T /IM KioskController.exe');
+    ExecutarOculto('taskkill.exe', '/F /T /IM KioskBrowser.exe');
+    ExecutarOculto('taskkill.exe', '/F /T /IM WindowRouter.exe');
+    Sleep(1000);
+  end;
 end;
 
 procedure InstalarServico();
@@ -159,9 +181,24 @@ begin
   if CurStep = ssInstall then
   begin
     PararServico();
+    EncerrarProgramas();
     Exit;
   end;
   if CurStep <> ssPostInstall then Exit;
   AplicarUrlGestao();
   InstalarServico();
+  InstalacaoConcluida := True;
+end;
+
+// Roda sempre no fim, inclusive quando a instalação é cancelada e desfeita.
+// O serviço é parado no início da cópia e só é religado no pós-instalação; se a
+// cópia falhar, ele ficaria parado (o "reiniciar se falhar" do Windows só vale
+// para queda do serviço) e o kiosk deixaria de ler câmeras e de se atualizar.
+procedure DeinitializeSetup();
+begin
+  if ServicoParado and not InstalacaoConcluida then
+  begin
+    Log('Instalação não terminou; religando o serviço NpsWatchdog');
+    ExecutarOculto('net.exe', 'start NpsWatchdog');
+  end;
 end;
