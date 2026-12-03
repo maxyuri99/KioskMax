@@ -10,9 +10,9 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>KioskBrowser</AssemblyName>
     <RootNamespace>KioskBrowser</RootNamespace>
-    <Version>2.4.4</Version>
-    <FileVersion>2.4.4</FileVersion>
-    <InformationalVersion>2.4.4</InformationalVersion>
+    <Version>2.4.5</Version>
+    <FileVersion>2.4.5</FileVersion>
+    <InformationalVersion>2.4.5</InformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>
